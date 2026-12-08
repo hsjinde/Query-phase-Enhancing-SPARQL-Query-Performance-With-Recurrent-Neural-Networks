@@ -22,6 +22,8 @@ python -m pytest tests/ -q # 從 repo root 執行
 | `test_caculate_entity_tag.py` | `CaculateEntityTag.combineEntity_Tag` | 單/空 token、合併與分段、`sum(counts)==token 數` 的對齊不變量、未知 tag 會 KeyError |
 | `test_word_and_entityfinder.py` | `Word`、`EntityFinder` | 存取器、RR 特判、組合標記逐字元展開、未知角色被忽略 |
 | `test_answer_type_extractor.py` | `AnswerTypeExtractor` | 疑問詞→答案型別、`extractent` 正規化、Thing/Boolean/Date/Number(無 URI) 的 `filterAnswer` 分支 |
+| `test_end2end_eval.py` | `end2end/end2end_eval.py` | QALD 式答案集合精確比對、precision 不超過 1、正規化、儲存格解析、`Unapplicable` 略過 |
+| `test_sparql_generation_and_answer_type.py` | `SPARQLgeneration.FunB/Funb`、`AnswerTypeExtractor` | 找不到類別時產生 `?ans rdf:type ?C`、一次只消耗一個類別片語、Who 問句查 `dbo:Organisation`（`DBpediaQueries` 以空殼模組替代） |
 
 ## 迴歸測試（釘住已修正的缺陷）
 

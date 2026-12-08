@@ -86,6 +86,17 @@ template = 'D'
 
 from DBpediaQueries import DBpediaQueries
 import copy
+
+
+def split_uris(value):
+    """把 'uri1@uri2@' 這種以 '@' 串接的字串拆成清單，並去掉空白欄位。
+
+    不依賴結尾一定有 '@'：找不到類別時的 '?C'（或 '?C@'）都會得到 ['?C']。
+    """
+    if not value:
+        return []
+    return [part for part in value.split('@') if part.strip()]
+
 class SPARQLgeneration:
 
     def SPARQLgeneration(self, NamedEntity, Property, Class, E, R, RR, C, template):
@@ -255,18 +266,17 @@ class SPARQLgeneration:
     
     def FunB(self):
         if self.C !=[]:
-            for i in self.C:
-                Triple = [] #用來裝所有triples
-                classes = self.Class.get(i).split('@')
-                classes.pop(len(classes)-1) #去掉最後一個空白，split('@')後會多一個空白欄位
-                for c in classes:
-                    if c =='?C':
-                        print('未比對到類別實體')
-                        triple = '?ans rdf:type ?C.'
-                    else:
-                        print('有比對到類別實體:',c)
-                        triple = '?ans rdf:type ' + c +'.' #將Class字典找到的實體都產生SPARQL(?ans，type，C)
-                    Triple.append(triple)
+            # 每次呼叫只消耗一個類別片語：用 C[0] 產生三元組後再 pop(0)。
+            # 舊版在迴圈內重設 Triple，結果用的是最後一個片語卻移除第一個。
+            Triple = [] #用來裝所有triples
+            for c in split_uris(self.Class.get(self.C[0])):
+                if c =='?C':
+                    print('未比對到類別實體')
+                    triple = '?ans rdf:type ?C.'
+                else:
+                    print('有比對到類別實體:',c)
+                    triple = '?ans rdf:type ' + c +'.' #將Class字典找到的實體都產生SPARQL(?ans，type，C)
+                Triple.append(triple)
             self.C.pop(0) 
         else:
             Triple = []
@@ -290,18 +300,17 @@ class SPARQLgeneration:
     
     def Funb(self):           
         if self.C !=[]:
-            for i in self.C:
-                Triple = [] #用來裝所有triples
-                classes = self.Class.get(i).split('@')
-                classes.pop(len(classes)-1) #去掉最後一個空白，split('@')後會多一個空白欄位
-                for c in classes:
-                    if c =='?C':
-                        print('未比對到類別實體')
-                        triple = '?x rdf:type ?C.'
-                    else:
-                        print('有比對到類別實體:',c)
-                        triple = '?x rdf:type ' + c +'.' #將Class字典找到的實體都產生SPARQL(?ans，type，C)
-                    Triple.append(triple)
+            # 每次呼叫只消耗一個類別片語：用 C[0] 產生三元組後再 pop(0)。
+            # 舊版在迴圈內重設 Triple，結果用的是最後一個片語卻移除第一個。
+            Triple = [] #用來裝所有triples
+            for c in split_uris(self.Class.get(self.C[0])):
+                if c =='?C':
+                    print('未比對到類別實體')
+                    triple = '?x rdf:type ?C.'
+                else:
+                    print('有比對到類別實體:',c)
+                    triple = '?x rdf:type ' + c +'.' #將Class字典找到的實體都產生SPARQL(?x，type，C)
+                Triple.append(triple)
             self.C.pop(0) 
         else:
             Triple = []

@@ -1,3 +1,4 @@
+import os
 from nltk.corpus import wordnet as wn
 from SPARQLWrapper import SPARQLWrapper, JSON
 import pandas as pd
@@ -7,7 +8,8 @@ import nltk
 
 class DBpediaQueries():
     __queryResult = []
-    sparql = SPARQLWrapper("http://dbpedia.org/sparql")
+    # 與 AnswerTypeExtractor 共用 DBPEDIA_SPARQL_ENDPOINT 環境變數，可改用固定版本的 DBpedia。
+    sparql = SPARQLWrapper(os.environ.get("DBPEDIA_SPARQL_ENDPOINT", "http://dbpedia.org/sparql"))
     QUERYPREFIX = "PREFIX rdfs:<http://www.w3.org/2000/01/rdf-schema#>\n" \
                   + "PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>\n" \
                   + "PREFIX skos: <http://www.w3.org/2004/02/skos/core#>\n" \
@@ -671,7 +673,8 @@ class DBpediaQueries():
                         LocalDbrMatcher.matchingClassLabel(syn)
                 if (not LocalDbrMatcher.getMatchedUrl()):
                     print("找不到" + nn + " 對應的class(SC)")
-                    classExtracting_classSet[nn] = '?C'
+                    # 與其他分支一致以 '@' 結尾，SPARQLgeneration 才會產生 ?ans rdf:type ?C
+                    classExtracting_classSet[nn] = '?C@'
                 else:
                     # 先在迴圈內累加所有比對到的 class URI,迴圈「外」才 clear;
                     # 若在迭代同一個 list 時就 clear,迭代會在第一筆後中止,
