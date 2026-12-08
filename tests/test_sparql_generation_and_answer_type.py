@@ -1,21 +1,7 @@
 """SPARQLgeneration 的類別三元組（FunB / Funb）與 Who 問句類別的迴歸測試。"""
-import sys
-import types
-
 import pytest
 
-# SPARQLgeneration 在 import 時會載入 DBpediaQueries（WordNet、SQLite、SPARQL），
-# 這裡只測三元組字串的組裝，所以換成空殼模組。
-if "DBpediaQueries" not in sys.modules:
-    _stub = types.ModuleType("DBpediaQueries")
-
-    class _FakeDBpediaQueries:
-        pass
-
-    _stub.DBpediaQueries = _FakeDBpediaQueries
-    sys.modules["DBpediaQueries"] = _stub
-
-from SPARQLgeneration import SPARQLgeneration, split_uris  # noqa: E402
+from SPARQLgeneration import SPARQLgeneration, split_uris, tolerance_queries  # noqa: E402
 from AnswerTypeExtractor import AnswerTypeExtractor  # noqa: E402
 
 
@@ -75,3 +61,13 @@ def test_who_question_checks_dbpedia_organisation_class(monkeypatch):
     joined = " ".join(queries)
     assert "dbo:Organisation" in joined
     assert "dbo:Organization" not in joined
+
+
+def test_tolerance_keeps_only_triples_with_answer_variable():
+    triples = [
+        "<s> <p> ?ans.",
+        "<s> <p> ?x.",
+        "?x <q> <o>.",
+        "<s> <p> ?ans.",
+    ]
+    assert tolerance_queries(triples) == ["<s> <p> ?ans."]

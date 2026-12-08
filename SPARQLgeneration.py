@@ -97,6 +97,10 @@ def split_uris(value):
         return []
     return [part for part in value.split('@') if part.strip()]
 
+def tolerance_queries(triples):
+    """組合數過多時改用的單一三元組查詢：去重並只留含 ?ans 的三元組。"""
+    return sorted({t for t in triples if '?ans' in t})
+
 class SPARQLgeneration:
 
     def SPARQLgeneration(self, NamedEntity, Property, Class, E, R, RR, C, template):
@@ -165,8 +169,9 @@ class SPARQLgeneration:
         print('find triple : ',self.query_number)
         
         if len(S) > 50000:
-            #return self.ans, len(S) , self.query_number
-            S = self.Tolerance
+            # 組合太多時退回單一三元組，但只保留含 ?ans 的三元組；
+            # 只有 ?x 的三元組會把中間變數當成答案回傳。
+            S = tolerance_queries(self.Tolerance)
         
         dbq = DBpediaQueries()
         dbq.clearResult()

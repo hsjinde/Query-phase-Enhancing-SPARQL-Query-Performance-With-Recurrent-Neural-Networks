@@ -69,20 +69,28 @@ class ERC_Tagger:
             Xids = np.zeros((1, self.MAX_LENGTH * 2))
             Xmask = np.zeros((1, self.MAX_LENGTH * 2))
             Xids[0, :], Xmask[0, :] = self.bert_token(w_list, self.MAX_LENGTH*2)
-            train_pos = [self.pos2idx[p] for p in pos_list]
+            train_pos = [self._pos_index(p) for p in pos_list]
             train_pos = pad_sequences([train_pos], maxlen=self.MAX_LENGTH*2, value=0, padding='post')
             output = [Xids, Xmask, train_pos, w_list]
         else:
             train_word= [self.word2idx[w] if w in self.word2idx.keys() else self.word2idx['<oov>'] for w in w_list]
-            train_pos = [self.pos2idx[p] for p in pos_list]
+            train_pos = [self._pos_index(p) for p in pos_list]
             train_word = pad_sequences([train_word], maxlen=self.MAX_LENGTH, value=0, padding='post')
             train_pos = pad_sequences([train_pos], maxlen=self.MAX_LENGTH, value=0, padding='post')
             output = [train_word, train_pos, w_list]
         return output, word_num
 
+    def _pos_index(self, pos):
+        # 訓練時沒看過的 POS 標記（例如 nltk 版本不同）以前會 KeyError 讓整題當掉；
+        # 改用 <oov>（若詞表有）否則 0。
+        return self.pos2idx.get(pos, self.pos2idx.get('<oov>', 0))
+
     def predictERCtag(self, sentence):
         feature, word_num = self.transform_feature(sentence)
-        model = self.load_model(self.model_path)
+        # 模型只在第一次預測時從磁碟載入，之後重複使用（以前每題都重新載入）。
+        model = getattr(self, '_cached_model', None)
+        if model is None:
+            model = self._cached_model = self.load_model(self.model_path)
         trans_action = {i: t for t, i in self.erc2idx.items()}
         if self.use_bert:
             pre_erc = self.logits_to_tokens(model.predict([feature[0], feature[1], feature[2]]), trans_action)

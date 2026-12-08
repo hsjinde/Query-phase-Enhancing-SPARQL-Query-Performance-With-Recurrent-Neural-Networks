@@ -99,6 +99,10 @@ Running the pipeline additionally requires:
   `DBPEDIA_SPARQL_ENDPOINT` to a fixed DBpedia snapshot (e.g. a self-hosted
   Virtuoso). The public endpoint changes over time, so answers and scores drift;
   record the endpoint and the date of each run.
+- optional: `DBPEDIA_RESOLVE_REDIRECTS=1` makes entity linking follow
+  `dbo:wikiPageRedirects` and expand `dbo:wikiPageDisambiguates` pages after the
+  SQLite lookup (the extra step from the 2018 predecessor system). It is off by
+  default so results stay comparable with the thesis experiments.
 - the trained models and local dictionaries in place (see note above)
 
 ## Usage
