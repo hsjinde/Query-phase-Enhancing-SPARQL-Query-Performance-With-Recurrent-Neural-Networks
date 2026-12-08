@@ -22,6 +22,7 @@ except Exception:
 
 import joblib
 from Preprocessor import Preprocessor
+from QuestionUtils import strip_trailing_punctuation
 from Preprocessor_Bert import LCQUAD
 from DBpediaQueries import DBpediaQueries
 from EntityFinder import EntityFinder
@@ -49,7 +50,7 @@ def answer_question(question, ERC, classifiers, svm):
     print("模板:", template)
 
     # 2) ERC 語義角色標註 + 角色抽取
-    q = question[:-1] if question[-1] in "?." else question
+    q = strip_trailing_punctuation(question)
     parsed = Preprocessor(q, ERC).getParsingResult()
     EF = EntityFinder(parsed)
     E, R, C, RR = EF.getE(), EF.getR(), EF.getC(), EF.getRR()

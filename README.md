@@ -40,6 +40,25 @@ plus combined tags (`ER`, `CR`, `RR`, …).
 [`SPARQLgeneration.py`](SPARQLgeneration.py). `D` denotes the boolean (`ASK`)
 template.
 
+**How the template is chosen ("Ensemble BR"):** the paper calls the template
+classifier *Ensemble BR*. Concretely it is two stages:
+
+1. **Binary Relevance (BR)** — one BERT binary classifier per positional
+   sub-label (14 for LC-QuAD, 13 for QALD-7; `model/<dataset>/Bert_*.h5`), each
+   giving the probability that its sub-label (e.g. `A`, `f`, `J`) is present.
+2. **SVM** — a scikit-learn SVM (`model/LCQUAD/svm_LCQUAD`, loaded with
+   `joblib`) takes that probability vector and predicts **one index into a fixed
+   list of label combinations** (`dictionary` in `EndtoEnd.py`: 21 templates for
+   LC-QuAD; 14 for QALD-7 in `QA_withDBpedia.py`).
+
+So the second stage is a multi-class classifier over combinations seen in
+training (label-powerset style on top of BR outputs), not a multi-label output.
+It cannot produce a template that is not in `dictionary`. The positional
+sub-labels (`AfJ`, `bfj`, …) are produced in the training repository by
+`AutotagTarget.py`; `ORG_dictionary` in `QA_withDBpedia.py` lists them, and
+`dictionary` holds the same combinations rewritten as triple types (`AfJ` →
+`AbC`), which is what `SPARQLgeneration` consumes.
+
 ## Repository layout
 
 | Path | Purpose |
@@ -51,7 +70,7 @@ template.
 | `EntityFinder.py`, `AnswerTypeExtractor.py` | Role extraction & answer-type inference |
 | `DBpediaQueries.py`, `LocalDbrMatcher.py` | DBpedia SPARQL + local SQLite URI resolution |
 | `SPARQLgeneration.py` | Template-driven SPARQL query construction |
-| `end2end/end2end_eval.py` | Precision / Recall / F1 scorer |
+| `end2end/end2end_eval.py` | QALD-style Precision / Recall / F1 scorer (exact answer-set match) |
 
 > **Note:** trained models, embeddings, dictionaries and datasets (≈26 GB) are
 > **not** included in this repository — they exceed GitHub's file-size limits and
@@ -76,7 +95,14 @@ uv run python -c "import nltk; [nltk.download(p) for p in ('punkt','punkt_tab','
 (Plain `pip install -r requirements.txt` into a Python 3.9 virtualenv works too.)
 
 Running the pipeline additionally requires:
-- network access to the public endpoint `http://dbpedia.org/sparql`
+- network access to the public endpoint `http://dbpedia.org/sparql`, or set
+  `DBPEDIA_SPARQL_ENDPOINT` to a fixed DBpedia snapshot (e.g. a self-hosted
+  Virtuoso). The public endpoint changes over time, so answers and scores drift;
+  record the endpoint and the date of each run.
+- optional: `DBPEDIA_RESOLVE_REDIRECTS=1` makes entity linking follow
+  `dbo:wikiPageRedirects` and expand `dbo:wikiPageDisambiguates` pages after the
+  SQLite lookup (the extra step from the 2018 predecessor system). It is off by
+  default so results stay comparable with the thesis experiments.
 - the trained models and local dictionaries in place (see note above)
 
 ## Usage
@@ -86,11 +112,39 @@ Scripts run from the repository root (paths are resolved relative to it):
 ```bash
 python EndtoEnd.py            # LC-QuAD end-to-end pipeline
 python QA_withDBpedia.py      # QALD pipeline
-python end2end/end2end_eval.py   # score a produced result spreadsheet
+python end2end/end2end_eval.py LCQUADendtoend.xlsx   # score a produced result spreadsheet
 ```
 
-There is no CLI: the questions to run and the output filename are configured
-inline in each script's `main()`.
+`EndtoEnd.py` is an interactive prompt; in `QA_withDBpedia.py` the questions to
+run and the output filename are configured inline in `main()`.
+
+### Evaluation
+
+`end2end/end2end_eval.py` scores a result spreadsheet the way QALD does:
+
+- gold and system answers are normalised (prefixes such as `dbr:` expanded,
+  literal datatypes dropped, numbers and booleans canonicalised) and compared
+  as **sets with exact matching**, so precision and recall are always within
+  `[0, 1]`;
+- `P = |gold ∩ system| / |system|`, `R = |gold ∩ system| / |gold|`; both empty
+  scores 1, only one empty scores 0;
+- questions whose gold answer is `Unapplicable` are skipped (and counted in
+  `Skipped`); pass `--keep-unapplicable` to score them as empty gold;
+- the reported numbers are macro averages over the scored questions.
+
+```bash
+python end2end/end2end_eval.py LCQUADendtoend.xlsx --out per_question.xlsx
+python end2end/end2end_eval.py QALDend2end.xlsx --sheet Glove-QALD8 --pred-col "system answer"
+python end2end/end2end_eval.py LCQUADendtoend.xlsx --legacy   # old lenient matching, for comparison only
+```
+
+Earlier versions counted a gold answer as correct when it was a substring of,
+or fuzzily similar to (`difflib` ratio > 0.9), any system answer, without
+one-to-one matching. That could give precision above 1 and credit wrong
+answers (e.g. gold `dbr:Paris` vs system `dbr:Paris_Hilton`). End-to-end
+numbers produced with the old scorer are therefore optimistic; `--legacy`
+reproduces them for comparison. `newi_end2end_eval.py` now uses the same
+scorer and only defaults to the `system answer` column.
 
 ### Quick demo
 

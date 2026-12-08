@@ -1,3 +1,4 @@
+import os
 from nltk.corpus import wordnet as wn
 from SPARQLWrapper import SPARQLWrapper, JSON
 import pandas as pd
@@ -5,9 +6,13 @@ from LocalDbrMatcher import LocalDbrMatcher
 import sqlite3
 import nltk
 
+RESOLVE_REDIRECTS = os.environ.get("DBPEDIA_RESOLVE_REDIRECTS", "") == "1"
+
+
 class DBpediaQueries():
     __queryResult = []
-    sparql = SPARQLWrapper("http://dbpedia.org/sparql")
+    # 與 AnswerTypeExtractor 共用 DBPEDIA_SPARQL_ENDPOINT 環境變數，可改用固定版本的 DBpedia。
+    sparql = SPARQLWrapper(os.environ.get("DBPEDIA_SPARQL_ENDPOINT", "http://dbpedia.org/sparql"))
     QUERYPREFIX = "PREFIX rdfs:<http://www.w3.org/2000/01/rdf-schema#>\n" \
                   + "PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>\n" \
                   + "PREFIX skos: <http://www.w3.org/2004/02/skos/core#>\n" \
@@ -348,18 +353,40 @@ class DBpediaQueries():
 
         return Entity
 
+    def _objectsOf(self, uri, predicate):
+        """查 <uri> predicate ?o，回傳所有 ?o（不影響呼叫前的查詢結果暫存）。"""
+        saved = list(self.__queryResult)
+        self.__queryResult.clear()
+        try:
+            self.executeSparql("?o", "<" + uri + "> " + predicate + " ?o.")
+        except Exception as error:
+            print("查詢", predicate, "失敗:", error)
+        found = list(self.__queryResult)
+        self.__queryResult.clear()
+        self.__queryResult.extend(saved)
+        return found
+
+    def resolveRedirectsAndDisambiguation(self, urls):
+        """重新導向頁換成目標頁，消歧義頁換成它列出的候選頁，其餘保持不變。"""
+        resolved = []
+        for url in urls:
+            targets = self._objectsOf(url, "<http://dbpedia.org/ontology/wikiPageRedirects>") or [url]
+            for target in targets:
+                candidates = self._objectsOf(target, "<http://dbpedia.org/ontology/wikiPageDisambiguates>") or [target]
+                for candidate in candidates:
+                    if candidate not in resolved:
+                        resolved.append(candidate)
+        return resolved
+
     # 模糊頁面
     def dism(self, uri):
-        b = True
         dissentence = "ASK where{<" + uri + "> dbo:wikiPageDisambiguates  ?x }"
 
         self.sparql.setQuery(self.QUERYPREFIX + dissentence)
         self.sparql.setReturnFormat(JSON)
         results = self.sparql.query().convert()
-        if results == True:
-            return True
-        else:
-            return False
+        # ASK 的 JSON 結果是 {"head": {}, "boolean": true}，不是 True 本身
+        return bool(results.get("boolean", False)) if isinstance(results, dict) else results is True
 
     #--------------------------------------------------------------------
     def resourceExtracting(self, nnp):
@@ -414,6 +441,7 @@ class DBpediaQueries():
         ws = ws  # 接傳過來的parsedResult
 
         for nPhrase in e:      
+            lemma = ""  # 每個實體片語各自重新組 lemma，否則第二個片語會接在前一個後面
             for j in range(len(ws)): 
                 for k in nPhrase.split(" "):# Elton John       
                     if k == ws[j].getWord():
@@ -480,8 +508,14 @@ class DBpediaQueries():
                 matchedUrl.clear()  # 清理暫存  
                
             # SQLite 結束
+            urls = list(self.__queryResult)
+            self.__queryResult.clear()
+            # 可選：依前人論文（賴家慧，2018，公式 6-8）再查重新導向頁與消歧義頁。
+            # 預設關閉以維持論文實驗的行為；設定環境變數 DBPEDIA_RESOLVE_REDIRECTS=1 開啟。
+            if RESOLVE_REDIRECTS:
+                urls = self.resolveRedirectsAndDisambiguation(urls)
             # 將結果儲存
-            for url in self.__queryResult:
+            for url in urls:
                 entity.append("<" + url + ">")
                 
             stock=""
@@ -627,6 +661,7 @@ class DBpediaQueries():
         lemma = ""
 
         for nn in c:
+            lemma = ""  # 每個類別片語各自重新組 lemma
             n = nltk.word_tokenize(nn)
             for j in range(len(ws)): #找原型
                 for nn_tok in n:
@@ -638,6 +673,7 @@ class DBpediaQueries():
                             print('error')
                         print(lemma)
                         break;
+            lemma = lemma.strip()
             print("尋找" + nn + " 對應DBpedia class(SC)...")
             LocalDbrMatcher.matchingClassLabel(nn)  # 找本地端的dbo
             #晉德 qald-9 test第61句有問題
@@ -671,7 +707,8 @@ class DBpediaQueries():
                         LocalDbrMatcher.matchingClassLabel(syn)
                 if (not LocalDbrMatcher.getMatchedUrl()):
                     print("找不到" + nn + " 對應的class(SC)")
-                    classExtracting_classSet[nn] = '?C'
+                    # 與其他分支一致以 '@' 結尾，SPARQLgeneration 才會產生 ?ans rdf:type ?C
+                    classExtracting_classSet[nn] = '?C@'
                 else:
                     # 先在迴圈內累加所有比對到的 class URI,迴圈「外」才 clear;
                     # 若在迭代同一個 list 時就 clear,迭代會在第一筆後中止,

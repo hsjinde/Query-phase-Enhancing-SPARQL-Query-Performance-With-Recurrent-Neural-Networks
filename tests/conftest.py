@@ -68,8 +68,21 @@ def _install_nltk_stub():
 
     stem.WordNetLemmatizer = _FakeLemmatizer
     mod.stem = stem
+
+    corpus = types.ModuleType("nltk.corpus")
+
+    class _FakeWordNet:
+        def synsets(self, *a, **k):
+            return []
+
+        def lemmas(self, *a, **k):
+            return []
+
+    corpus.wordnet = _FakeWordNet()
+    mod.corpus = corpus
     sys.modules["nltk"] = mod
     sys.modules["nltk.stem"] = stem
+    sys.modules["nltk.corpus"] = corpus
 
 
 _install_sparqlwrapper_stub()

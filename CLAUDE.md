@@ -17,8 +17,8 @@ python EndtoEnd.py
 # QALD-7/8 variant of the pipeline
 python QA_withDBpedia.py
 
-# Score a produced end-to-end result spreadsheet (precision/recall/F1)
-python end2end/end2end_eval.py
+# Score a produced end-to-end result spreadsheet (QALD-style exact answer-set P/R/F1)
+python end2end/end2end_eval.py <result.xlsx> [--sheet S] [--pred-col "system answer"] [--legacy]
 ```
 
 Both pipeline entry points force CPU (`CUDA_VISIBLE_DEVICES=-1`). `EndtoEnd.py` loads the models once and then runs an **interactive prompt** (`input()` loop) that answers typed questions until you enter `q`. `QA_withDBpedia.py` still has no CLI: the questions to run and the output `.xlsx` filename are edited inline in its `main()`.
@@ -54,7 +54,7 @@ The classifier outputs an integer index into a `dictionary` list of short **temp
 - `SQLite/` — local DBpedia dictionaries for URI matching.
 - `Embedding/` — raw embedding text files (`glove.6B.100d.txt`, `pos_emb_*`).
 
-Data (spreadsheets), inputs, and outputs are all Excel (`.xlsx`) handled with pandas/openpyxl. Evaluation joins gold vs. system answers with fuzzy string matching (`difflib.SequenceMatcher`, ratio > 0.9) and reports precision/recall/F1.
+Data (spreadsheets), inputs, and outputs are all Excel (`.xlsx`) handled with pandas/openpyxl. Evaluation (`end2end/end2end_eval.py`) normalises gold and system answers and compares them as sets with exact matching (QALD style), skipping `Unapplicable` gold rows; the old substring/fuzzy (`difflib` ratio > 0.9) matcher survives only behind `--legacy`.
 
 ## Notes for editing
 

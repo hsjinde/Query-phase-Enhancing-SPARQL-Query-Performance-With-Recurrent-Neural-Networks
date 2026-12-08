@@ -1,4 +1,5 @@
 from Preprocessor import Preprocessor
+from QuestionUtils import strip_trailing_punctuation
 from Preprocessor_Bert import QALD_7
 from Preprocessor_Glove import Preprocessor_Glove, QALD_8
 from DBpediaQueries import DBpediaQueries
@@ -52,6 +53,7 @@ class QA_withDBpedia():
         print("輸入的問句為:", question)
         if question == "1":
             print("輸入1，程式結束")
+            return
         if question == "":
             print('請輸入問句')
         else:
@@ -64,7 +66,8 @@ class QA_withDBpedia():
             #posembedding = PG.Transform2PosEmbedding(question, posList, pos_idx)
             result =  QALD_7.predict(classifiers, test_dataset)
             r = loaded_model.predict(result)
-            question = question[0:len(question) - 1] 
+            # 只去掉結尾的標點；以前不論結尾是什麼都砍最後一個字元（"Barack Obama" -> "Barack Obam"）
+            question = strip_trailing_punctuation(question)
             
             pp = Preprocessor(question,ERC)
             parsedResult = []

@@ -11,6 +11,7 @@ except Exception:
 
 import joblib
 from Preprocessor import Preprocessor
+from QuestionUtils import strip_trailing_punctuation
 from Preprocessor_Bert import LCQUAD
 from DBpediaQueries import DBpediaQueries
 from EntityFinder import EntityFinder
@@ -44,8 +45,7 @@ class QA_withDBpedia():
         r = loaded_model.predict(LCQUAD.predict(classifiers, LCQUAD.tokenize(question)))
         template = dictionary[r[0]]
 
-        if question[-1] in '?.':
-            question = question[:-1]
+        question = strip_trailing_punctuation(question)
 
         parsedResult = Preprocessor(question, ERC).getParsingResult()
         EF = EntityFinder(parsedResult)

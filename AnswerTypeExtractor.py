@@ -2,7 +2,12 @@ from SPARQLWrapper import SPARQLWrapper, JSON
 from nltk.stem import WordNetLemmatizer
 import difflib
 import nltk
-sparql = SPARQLWrapper("http://dbpedia.org/sparql")
+import os
+
+# 可用環境變數 DBPEDIA_SPARQL_ENDPOINT 指向固定版本的 DBpedia（例如自架 Virtuoso 快照），
+# 讓實驗結果不受線上 DBpedia 更新影響；未設定時使用官方 endpoint。
+DBPEDIA_SPARQL_ENDPOINT = os.environ.get("DBPEDIA_SPARQL_ENDPOINT", "http://dbpedia.org/sparql")
+sparql = SPARQLWrapper(DBPEDIA_SPARQL_ENDPOINT)
 class AnswerTypeExtractor:
     answerType=''
     lemmatizer = WordNetLemmatizer()
@@ -121,7 +126,8 @@ class AnswerTypeExtractor:
                     continue
                 temp = '?x rdf:type dbo:Person. Filter( ?x = <'+ansStr+'>)'
                 self.executeSparql("?x",temp)
-                temp2 = '?x rdf:type dbo:Organization. Filter( ?x = <'+ansStr+'>)'
+                # DBpedia 本體用英式拼法 dbo:Organisation（dbo:Organization 不存在）
+                temp2 = '?x rdf:type dbo:Organisation. Filter( ?x = <'+ansStr+'>)'
                 self.executeSparql("?x",temp2)
             if self.getQueryResult() != []:
                 tmpAns=self.getQueryResult()
